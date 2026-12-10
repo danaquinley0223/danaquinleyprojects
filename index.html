@@ -25,7 +25,7 @@
       --radius:  14px;
     }
 
-    html { font-size: 16px; }
+    html { font-size: 16px; scroll-behavior: smooth; }
     body {
       background: var(--page);
       color: var(--ink);
@@ -195,6 +195,9 @@
 
     .card:hover .card-link { gap: 8px; }
 
+    .retired .card { opacity: 0.6; filter: grayscale(0.6); transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, opacity 0.18s ease, filter 0.18s ease; }
+    .retired .card:hover { opacity: 1; filter: none; }
+
     .card-placeholder {
       background: transparent;
       border: 1.5px dashed var(--border);
@@ -250,7 +253,8 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .card { transition: none; }
+      html { scroll-behavior: auto; }
+      .card, .retired .card { transition: none; }
     }
   </style>
 </head>
@@ -260,6 +264,7 @@
     <div class="sig">Dana Quinley<span class="dot">.</span></div>
     <nav>
       <a href="#projects">Projects</a>
+      <a href="#retired">Retired</a>
       <a href="https://github.com/danaquinley0223/danaquinleyprojects" target="_blank" rel="noopener">GitHub</a>
     </nav>
   </header>
@@ -272,18 +277,6 @@
   </div>
 
   <main class="grid" id="projects">
-
-    <a class="card" href="cancun-2026/">
-      <div class="card-thumb" style="background: linear-gradient(135deg, #1C2B35 0%, #1A7A6E 100%);">
-        🌴
-      </div>
-      <div class="card-body">
-        <div class="card-eyebrow">Travel · June 2026</div>
-        <div class="card-title">Cancún Trip 2.0 Hub</div>
-        <div class="card-desc">Itinerary, flights, packing lists, resort map, and park tips for a week at Xcaret Arte with the squad.</div>
-        <div class="card-link">Open hub <span>→</span></div>
-      </div>
-    </a>
 
     <a class="card" href="cocktail-bar/">
       <div class="card-thumb" style="background: linear-gradient(135deg, #2A1A1F 0%, #C95A28 100%);">
@@ -327,6 +320,27 @@
     </div>
 
   </main>
+
+  <div class="section-head" id="retired">
+    <span class="section-label">Retired</span>
+    <span class="section-count">1</span>
+  </div>
+
+  <section class="grid retired">
+
+    <a class="card" href="cancun-2026/">
+      <div class="card-thumb" style="background: linear-gradient(135deg, #1C2B35 0%, #1A7A6E 100%);">
+        🌴
+      </div>
+      <div class="card-body">
+        <div class="card-eyebrow">Travel · June 2026</div>
+        <div class="card-title">Cancún Trip 2.0 Hub</div>
+        <div class="card-desc">Itinerary, flights, packing lists, resort map, and park tips for a week at Xcaret Arte with the squad.</div>
+        <div class="card-link">Revisit hub <span>→</span></div>
+      </div>
+    </a>
+
+  </section>
 
   <footer>
     <div class="footer-sig">dq.</div>

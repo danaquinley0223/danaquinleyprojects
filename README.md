@@ -9,7 +9,7 @@ Live at **(your-domain).com** — deployed on Cloudflare Pages.
 ```
 .
 ├── index.html         # homepage (project grid)
-├── cancun-2026/       # static trip hub for Cancún 2026
+├── cancun-2026/       # static trip hub for Cancún 2026 (retired)
 ├── cocktail-bar/      # React + Vite app (TheCocktailDB + IBA classics)
 ├── public/            # files copied to the site root at build time
 │   └── _redirects     # SPA fallback for cocktail-bar routes
@@ -61,3 +61,9 @@ build, and serves `dist/`.
    its `vite.config.js`, pass `basename` to React Router, and add a
    `cpSync` block in `build.js`.
 4. Add a card to `index.html`.
+
+## Retiring a project
+
+Move its card from the `#projects` grid to the `#retired` grid in
+`index.html` and bump both section counts. Leave the folder and build step
+in place so old links keep working.
