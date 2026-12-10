@@ -8,3 +8,5 @@ base-camp/node_modules
 base-camp/dist
 *.zip
 .DS_Store
+.dev.vars
+.wrangler

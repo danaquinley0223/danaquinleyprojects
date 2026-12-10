@@ -13,6 +13,10 @@
   "compatibility_flags": [
     "nodejs_compat"
   ],
+  "triggers": {
+    // Daily Libby availability refresh for the Nightstand wishlist (~7am PT)
+    "crons": ["0 15 * * *"]
+  },
   "kv_namespaces": [
     { "binding": "VOTES", "id": "edd5fd55c6a2479ea1013bc261458378" }
   ]

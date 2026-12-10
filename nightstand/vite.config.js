@@ -10,4 +10,11 @@ const base = process.env.BASE_PATH || '/'
 export default defineConfig({
   base,
   plugins: [react()],
+  // The hub API lives on the site Worker. In dev, run `npx wrangler dev` from
+  // the repo root (port 8787) or point API_TARGET at the deployed site.
+  server: {
+    proxy: {
+      '/api': { target: process.env.API_TARGET || 'http://localhost:8787', changeOrigin: true },
+    },
+  },
 })

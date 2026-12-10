@@ -62,6 +62,26 @@ build, and serves `dist/`.
    `cpSync` block in `build.js`.
 4. Add a card to `index.html`.
 
+## Nightstand reading hub
+
+`/nightstand/hub` is one list of books across devices (Wishlist, Owned · TBR,
+Reading, Finished). It's stored in Workers KV under `ns:hub`.
+
+- **Libby:** wishlist books show Sacramento Public Library ebook/audiobook
+  availability and the hold wait. A daily cron (`triggers.crons` in
+  `wrangler.jsonc`) re-checks wishlist books.
+- **Sync checklist:** each book shows which services still need updating
+  (Kobo wishlist, StoryGraph, Margins, Must Read). Tap a chip to open that
+  service, then tap ✓ once it's done.
+- **Auth:** API calls need `Authorization: Bearer <NS_TOKEN>`. Set it once with
+  `npx wrangler secret put NS_TOKEN`.
+- **Phone adds:** opening `/nightstand/hub?q=<title, ISBN, or link>` pre-runs a
+  search. An iOS Shortcut in the Share Sheet can open that URL.
+
+Local dev: put `NS_TOKEN=anything` in `.dev.vars` (gitignored), run
+`npm run build && npx wrangler dev` from the repo root, then `npm run dev` in
+`nightstand/`. Vite proxies `/api` to port 8787.
+
 ## Retiring a project
 
 Move its card from the `#projects` grid to the `#retired` grid in

@@ -1,7 +1,7 @@
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 }
 
 function json(data, status = 200) {
@@ -11,7 +11,150 @@ function json(data, status = 200) {
   })
 }
 
+// ── Nightstand hub ─────────────────────────────────────────────────────────
+// One personal list of books (wishlist / owned / reading / read) plus a record
+// of which outside services have been updated. Gated by a bearer token stored
+// as the NS_TOKEN Worker secret.
+const HUB_KEY = 'ns:hub'
+const LIBBY_LIBRARY = 'saclibrary'   // Sacramento Public Library
+const LIBBY_STALE_MS = 20 * 60 * 60 * 1000
+
+function hubAuthorized(request, env) {
+  if (!env.NS_TOKEN) return false
+  return request.headers.get('Authorization') === `Bearer ${env.NS_TOKEN}`
+}
+
+async function loadHub(env) {
+  return JSON.parse(await env.VOTES.get(HUB_KEY) || '{"books":[]}')
+}
+
+async function saveHub(env, hub) {
+  hub.updatedAt = Date.now()
+  await env.VOTES.put(HUB_KEY, JSON.stringify(hub))
+}
+
+function normText(s) {
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+function libbySummary(item) {
+  if (!item) return null
+  return {
+    id: item.id,
+    title: item.title,
+    available: !!item.isAvailable,
+    copies: item.ownedCopies ?? null,
+    availableCopies: item.availableCopies ?? null,
+    holds: item.holdsCount ?? null,
+    waitDays: item.isAvailable ? 0 : (item.estimatedWaitDays ?? null),
+    url: `https://libbyapp.com/library/${LIBBY_LIBRARY}/search/query-${encodeURIComponent(item.title)}/page-1/${item.id}`,
+  }
+}
+
+// Search the library's Libby catalog and pick the best ebook + audiobook
+// edition of this title by this author.
+async function libbyLookup(title, author) {
+  const mainTitle = String(title).split(/[:(]/)[0].trim()
+  const lastName = normText(author).split(' ').pop() || ''
+  const query = `${mainTitle} ${lastName}`.trim()
+  const res = await fetch(`https://thunder.api.overdrive.com/v2/libraries/${LIBBY_LIBRARY}/media?query=${encodeURIComponent(query)}&perPage=24`)
+  if (!res.ok) throw new Error(`Libby ${res.status}`)
+  const items = (await res.json()).items || []
+
+  const want = normText(mainTitle)
+  const scored = items
+    .filter(i => i.isOwned !== false)
+    .filter(i => !lastName || (i.creators || []).some(c => normText(c.name).includes(lastName)))
+    .map(i => {
+      const got = normText(String(i.title).split(/[:(]/)[0])
+      const score = got === want ? 2 : (want && (got.startsWith(want) || want.startsWith(got))) ? 1 : 0
+      return { i, score }
+    })
+    .filter(x => x.score > 0)
+
+  const best = (type) => scored
+    .filter(x => x.i.type?.id === type)
+    .sort((a, b) =>
+      b.score - a.score ||
+      Number(b.i.isAvailable) - Number(a.i.isAvailable) ||
+      (a.i.estimatedWaitDays ?? 9999) - (b.i.estimatedWaitDays ?? 9999))[0]?.i
+
+  return {
+    checkedAt: Date.now(),
+    library: LIBBY_LIBRARY,
+    ebook: libbySummary(best('ebook')),
+    audiobook: libbySummary(best('audiobook')),
+  }
+}
+
+// Daily: refresh Libby availability for wishlist books.
+async function refreshWishlistLibby(env) {
+  const hub = await loadHub(env)
+  let changed = false
+  for (const book of hub.books) {
+    if (book.shelf !== 'wishlist') continue
+    if (book.libby?.checkedAt && Date.now() - book.libby.checkedAt < LIBBY_STALE_MS) continue
+    try {
+      book.libby = await libbyLookup(book.title, book.authors?.[0])
+      changed = true
+    } catch (e) {
+      console.log('libby refresh failed', book.title, e.message)
+    }
+  }
+  if (changed) await saveHub(env, hub)
+}
+
+async function handleHub(request, env, url) {
+  if (!env.NS_TOKEN) return json({ error: 'NS_TOKEN secret is not set on the Worker' }, 503)
+  if (!hubAuthorized(request, env)) return json({ error: 'unauthorized' }, 401)
+
+  // GET /api/hub → the whole list
+  if (url.pathname === '/api/hub' && request.method === 'GET') {
+    return json(await loadHub(env))
+  }
+
+  // PUT / DELETE /api/hub/books/:id
+  const m = url.pathname.match(/^\/api\/hub\/books\/(.+)$/)
+  if (m) {
+    const id = decodeURIComponent(m[1])
+    const hub = await loadHub(env)
+    if (request.method === 'PUT') {
+      const book = await request.json()
+      if (!book?.title) return json({ error: 'missing title' }, 400)
+      const next = { ...book, id, updatedAt: Date.now() }
+      const idx = hub.books.findIndex(b => b.id === id)
+      if (idx >= 0) hub.books[idx] = next
+      else hub.books.unshift(next)
+      await saveHub(env, hub)
+      return json({ ok: true, book: next })
+    }
+    if (request.method === 'DELETE') {
+      hub.books = hub.books.filter(b => b.id !== id)
+      await saveHub(env, hub)
+      return json({ ok: true })
+    }
+  }
+
+  // GET /api/hub/libby?title=&author= → availability at the library
+  if (url.pathname === '/api/hub/libby' && request.method === 'GET') {
+    const title = url.searchParams.get('title')
+    if (!title) return json({ error: 'missing title' }, 400)
+    try {
+      return json(await libbyLookup(title, url.searchParams.get('author') || ''))
+    } catch (e) {
+      return json({ error: e.message }, 502)
+    }
+  }
+
+  return json({ error: 'not found' }, 404)
+}
+
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(refreshWishlistLibby(env))
+  },
+
   async fetch(request, env) {
     const url = new URL(request.url)
 
@@ -81,11 +224,18 @@ export default {
       return json({ ok: true, rev })
     }
 
+    // ── Nightstand hub ──────────────────────────────────────────────────────
+    if (url.pathname.startsWith('/api/hub')) {
+      return handleHub(request, env, url)
+    }
+
     // ── SPA fallback for the React apps ─────────────────────────────────────
     const spa = url.pathname.match(/^\/(cocktail-bar|nightstand|base-camp)\//)
     if (spa && !url.pathname.match(/\.[a-zA-Z0-9]+$/)) {
       const rewritten = new URL(request.url)
-      rewritten.pathname = `/${spa[1]}/index.html`
+      // Fetch the directory URL, not /index.html: the assets layer 307-redirects
+      // /x/index.html → /x/, which would bounce every deep link to the app root.
+      rewritten.pathname = `/${spa[1]}/`
       return env.ASSETS.fetch(new Request(rewritten.toString(), request))
     }
 

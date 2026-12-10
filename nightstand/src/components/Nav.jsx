@@ -3,6 +3,7 @@ import { useLibrary } from '../context/LibraryContext'
 import './Nav.css'
 
 const LINKS = [
+  { to: '/hub', label: 'Hub' },
   { to: '/', label: 'Shelf', end: true },
   { to: '/match', label: 'Match' },
   { to: '/roulette', label: 'Roulette' },
