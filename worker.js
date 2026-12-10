@@ -229,13 +229,35 @@ export default {
       return json({ ok: true, rev })
     }
 
+    // ── Gift Ledger (private; same key as the Nightstand hub) ──────────────
+    if (url.pathname === '/api/gifts/state') {
+      if (!env.NS_TOKEN) return json({ error: 'NS_TOKEN secret is not set on the Worker' }, 503)
+      if (!hubAuthorized(request, env)) return json({ error: 'unauthorized' }, 401)
+      if (request.method === 'GET') {
+        return json(JSON.parse(await env.VOTES.get('gifts:state') || '{"recipients":[],"gifts":[],"rev":0}'))
+      }
+      if (request.method === 'POST') {
+        const incoming = await request.json()
+        if (!Array.isArray(incoming?.recipients) || !Array.isArray(incoming?.gifts)) {
+          return json({ error: 'bad document' }, 400)
+        }
+        const stored = JSON.parse(await env.VOTES.get('gifts:state') || 'null')
+        if (stored && (incoming.rev || 0) < (stored.rev || 0)) {
+          return json({ conflict: true, state: stored })   // another device saved newer
+        }
+        const rev = (stored?.rev || 0) + 1
+        await env.VOTES.put('gifts:state', JSON.stringify({ ...incoming, rev, savedAt: Date.now() }))
+        return json({ ok: true, rev })
+      }
+    }
+
     // ── Nightstand hub ──────────────────────────────────────────────────────
     if (url.pathname.startsWith('/api/hub')) {
       return handleHub(request, env, url)
     }
 
     // ── SPA fallback for the React apps ─────────────────────────────────────
-    const spa = url.pathname.match(/^\/(cocktail-bar|nightstand|base-camp)\//)
+    const spa = url.pathname.match(/^\/(cocktail-bar|nightstand|base-camp|gifts)\//)
     if (spa && !url.pathname.match(/\.[a-zA-Z0-9]+$/)) {
       const rewritten = new URL(request.url)
       // Fetch the directory URL, not /index.html: the assets layer 307-redirects

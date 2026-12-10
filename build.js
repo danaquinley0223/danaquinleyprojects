@@ -66,6 +66,17 @@ run('npm run build', {
 })
 cpSync(join(baseCampDir, 'dist'), join(DIST, 'base-camp'), { recursive: true })
 
+console.log('Building gifts')
+const giftsDir = join(ROOT, 'gifts')
+if (!existsSync(join(giftsDir, 'node_modules'))) {
+  run('npm install', { cwd: giftsDir })
+}
+run('npm run build', {
+  cwd: giftsDir,
+  env: { ...process.env, BASE_PATH: '/gifts/' },
+})
+cpSync(join(giftsDir, 'dist'), join(DIST, 'gifts'), { recursive: true })
+
 console.log('Copying Cloudflare Pages config files')
 const publicDir = join(ROOT, 'public')
 if (existsSync(publicDir)) {

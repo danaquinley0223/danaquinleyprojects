@@ -11,6 +11,7 @@ Live at **(your-domain).com** — deployed on Cloudflare Pages.
 ├── index.html         # homepage (project grid)
 ├── cancun-2026/       # static trip hub for Cancún 2026 (retired)
 ├── cocktail-bar/      # React + Vite app (TheCocktailDB + IBA classics)
+├── gifts/             # React + Vite app: Christmas gift ideas & spending
 ├── public/            # files copied to the site root at build time
 │   └── _redirects     # SPA fallback for cocktail-bar routes
 ├── build.js           # assembles dist/ for Cloudflare Pages
@@ -88,6 +89,17 @@ read from it (`LibraryContext` is a compatibility layer over `HubContext`).
 Local dev: put `NS_TOKEN=anything` in `.dev.vars` (gitignored), run
 `npm run build && npx wrangler dev` from the repo root, then `npm run dev` in
 `nightstand/`. Vite proxies `/api` to port 8787.
+
+## Gift Ledger
+
+`/gifts` is a React + Vite app for Christmas gifts: people or couples (grouped
+as Family, Friends…), year-round ideas, what's bought for each season, and an
+"On hand" pool of bought gifts with no one assigned yet. Spending per person is
+compared against the group average (or an optional per-person budget).
+
+It's private, using the same `NS_TOKEN` key as the Nightstand hub. Data is one
+document in KV (`gifts:state`), saved through `/api/gifts/state` with a
+revision check, like Base Camp.
 
 ## Retiring a project
 

@@ -11,3 +11,5 @@ base-camp/dist
 .dev.vars
 .wrangler
 .cloudflare
+gifts/node_modules
+gifts/dist
