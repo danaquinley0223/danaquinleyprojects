@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useCallback, useEffect, useMemo, useRef } from 'react'
+import { lookupScreen } from '../utils/screen'
 import { fetchHub, saveBatch, checkLibby, getToken, setToken, clearToken, HubAuthError } from '../api/hub'
 
 // The one book list for all of Nightstand, stored in Workers KV via the site
@@ -11,7 +12,7 @@ const HubContext = createContext(null)
 const POLL_MS = 30_000
 const FLUSH_MS = 1200
 
-const TRANSIENT = ['libbyChecking']
+const TRANSIENT = ['libbyChecking', 'screenChecking']
 function clean(book) {
   const out = { ...book }
   for (const k of TRANSIENT) delete out[k]
@@ -131,6 +132,15 @@ export function HubProvider({ children }) {
     if (book) saveMany([{ ...book, ...patch }])
   }, [saveMany])
 
+  // Patch several books in one go: [[id, patch], …]
+  const updateMany = useCallback((pairs) => {
+    const list = pairs.map(([id, patch]) => {
+      const book = queue.current.upserts.get(id) || booksRef.current.find(b => b.id === id)
+      return book && { ...book, ...patch }
+    }).filter(Boolean)
+    saveMany(list)
+  }, [saveMany])
+
   const remove = useCallback((id) => {
     booksRef.current = booksRef.current.filter(b => b.id !== id)
     setBooks(prev => prev.filter(b => b.id !== id))
@@ -152,10 +162,24 @@ export function HubProvider({ children }) {
     }
   }, [update])
 
+  // Look up TV / movie adaptations on Wikidata. Failures are quiet: it's a
+  // nice-to-have and gets retried on the next visit.
+  const refreshScreen = useCallback(async (id) => {
+    const book = booksRef.current.find(b => b.id === id)
+    if (!book) return
+    setBooks(prev => prev.map(b => b.id === id ? { ...b, screenChecking: true } : b))
+    try {
+      update(id, { screen: await lookupScreen(book), screenChecking: false })
+    } catch (e) {
+      console.warn('adaptation lookup failed', book.title, e)
+      setBooks(prev => prev.map(b => b.id === id ? { ...b, screenChecking: false } : b))
+    }
+  }, [update])
+
   const value = useMemo(() => ({
     books, status, error, saving, setError, unlock, refresh,
-    save, saveMany, update, remove, refreshLibby,
-  }), [books, status, error, saving, unlock, refresh, save, saveMany, update, remove, refreshLibby])
+    save, saveMany, update, updateMany, remove, refreshLibby, refreshScreen,
+  }), [books, status, error, saving, unlock, refresh, save, saveMany, update, updateMany, remove, refreshLibby, refreshScreen])
 
   return <HubContext.Provider value={value}>{children}</HubContext.Provider>
 }

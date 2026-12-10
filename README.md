@@ -78,6 +78,19 @@ read from it (`LibraryContext` is a compatibility layer over `HubContext`).
 - **Libby:** wishlist books show Sacramento Public Library ebook/audiobook
   availability and the hold wait. A daily cron (`triggers.crons` in
   `wrangler.jsonc`) re-checks the 40 stalest wishlist books.
+- **Up next:** the first hub tab is your reading queue, in order. Tap
+  "+ Up next" on any Owned · TBR or Wishlist book, reorder with ▲▼, and
+  "Start reading" moves it to Reading (which drops it from the queue).
+  Stored as `book.upNext` (rank 1…n).
+- **TV / movie adaptations:** TBR, Wishlist and Up next books are looked up on
+  Wikidata from the browser (films/series "based on" the book or its series),
+  re-checked every two weeks, and saved as `book.screen`. Projects still in
+  development are often missing there, so each book also takes a manual entry
+  (`book.screenManual`), which wins. Sort a shelf by "Adaptation coming
+  soonest" to read those first.
+- **Paste a list** (`/nightstand/import`): one book per line (e.g. Kobo's My
+  Books page copied out of the browser). Each line is looked up for covers and
+  ISBNs, then previewed before adding; Wishlist books move forward to Owned.
 - **Sync checklist:** each book shows which services still need updating
   (Kobo wishlist, StoryGraph, Margins, Must Read). Tap a chip to open that
   service, then tap ✓ once it's done.

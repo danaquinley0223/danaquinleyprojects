@@ -124,3 +124,36 @@
 
 .hub-list-tools { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
 .hub-filter { flex: 1; min-width: 180px; padding: 8px 12px; font-size: 14px; }
+
+/* up next queue */
+.hub-book-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.hub-book-foot .hub-remove { margin-left: auto; }
+.hub-queue-btn.on { background: var(--teal-dim); color: var(--teal); border-color: rgba(91,179,166,0.3); }
+.hub-queue-btn.on:hover { background: var(--rose-dim); color: var(--rose); border-color: rgba(217,138,138,0.3); }
+.hub-queue-rank {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  flex-shrink: 0; width: 28px;
+}
+.hub-queue-rank span { font-family: var(--font-display, inherit); font-size: 20px; font-weight: 700; color: var(--amber-light); }
+.hub-queue-rank button { font-size: 11px; color: var(--text-secondary); padding: 4px; border-radius: var(--radius-sm); }
+.hub-queue-rank button:hover:not(:disabled) { color: var(--amber); background: var(--amber-dim); }
+.hub-queue-rank button:disabled { opacity: 0.25; cursor: default; }
+
+/* adaptations */
+.hub-screen { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; }
+.hub-screen .hub-link { font-size: 12px; }
+.hub-screen-pill {
+  font-size: 12px; padding: 4px 10px; border-radius: 20px;
+  background: var(--bg-elevated); border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+.hub-screen-pill.soon { background: var(--rose-dim); color: var(--rose); border-color: rgba(217,138,138,0.3); font-weight: 600; }
+a.hub-screen-pill:hover { border-color: var(--border-accent); }
+.hub-screen-edit { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.hub-screen-edit select, .hub-screen-edit input {
+  padding: 6px 8px; font-size: 14px;
+  background: var(--bg-elevated); border: 1px solid var(--border-default); border-radius: var(--radius-md);
+}
+.hub-screen-edit input { flex: 1; min-width: 160px; }
+.hub-screen-edit input.bad { border-color: var(--rose); }
+.hub-screen-edit-actions { display: flex; gap: 8px; align-items: center; width: 100%; }

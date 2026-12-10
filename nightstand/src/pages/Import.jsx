@@ -5,6 +5,7 @@ import { parseStoryGraphCsv } from '../utils/storygraphImport'
 import { planStoryGraphImport, legacyBooks, LEGACY_KEY } from '../utils/bookModel'
 import { SHELVES } from '../utils/hubSync'
 import { enrichLibrary } from '../utils/enrich'
+import ListImport from '../components/ListImport'
 import './Import.css'
 
 const shelfLabel = (v) => SHELVES.find(s => s.value === v)?.label || v
@@ -76,8 +77,8 @@ export default function Import() {
   return (
     <div className="import">
       <div className="page-head">
-        <h1 className="page-title">Import from StoryGraph</h1>
-        <p className="page-sub">Bring your StoryGraph library into your hub. Re-import any time; it only adds and updates.</p>
+        <h1 className="page-title">Import</h1>
+        <p className="page-sub">Bring your StoryGraph library or a list of books (like your Kobo purchases) into your hub. Re-import any time; it only adds and updates.</p>
       </div>
 
       {legacy.length > 0 && !plan && (
@@ -165,6 +166,8 @@ export default function Import() {
           <li>Download the emailed <code>.csv</code> and drop it above.</li>
         </ol>
       </details>
+
+      <ListImport />
 
       {books.length > 0 && (
         <div className="import-status panel">

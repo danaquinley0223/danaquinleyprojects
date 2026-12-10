@@ -43,7 +43,29 @@ export function shelfPatch(book, shelf) {
   if (shelf === 'owned') patch.owned = true
   if (shelf === 'reading' && !book.startedAt) patch.startedAt = Date.now()
   if (shelf === 'read') { patch.progress = 100; patch.finishedAt = book.finishedAt || Date.now() }
+  // Starting (or finishing) a book takes it out of the Up next queue.
+  if (!QUEUEABLE.includes(shelf)) patch.upNext = null
   return patch
+}
+
+// ── Up next queue ─────────────────────────────────────────────────────────
+// Books you plan to read next, in order. `book.upNext` is a sort rank
+// (lower = sooner); null means not queued.
+
+export const QUEUEABLE = ['owned', 'wishlist']
+
+export function upNextQueue(books) {
+  return books
+    .filter(b => b.upNext != null && QUEUEABLE.includes(b.shelf))
+    .sort((a, b) => a.upNext - b.upNext)
+}
+
+// Patches ([id, patch]) that renumber the queue 1..n in the given order.
+export function renumber(ordered) {
+  return ordered
+    .map((b, i) => [b, i + 1])
+    .filter(([b, rank]) => b.upNext !== rank)
+    .map(([b, rank]) => [b.id, { upNext: rank }])
 }
 
 // ── matching the same book across sources ─────────────────────────────────
