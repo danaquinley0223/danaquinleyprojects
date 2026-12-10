@@ -3,19 +3,18 @@ import { useLibrary } from '../context/LibraryContext'
 import { useSettings } from '../context/SettingsContext'
 import { useFollows } from '../context/FollowsContext'
 import CoverImage from '../components/CoverImage'
+import { useHub } from '../context/HubContext'
+import { SHELVES } from '../utils/hubSync'
+import { shelfPatch } from '../utils/bookModel'
 import { pagesToMinutes, formatDuration } from '../utils/readingTime'
 import './BookDetail.css'
 
-const STATUSES = [
-  { value: 'to-read', label: 'To read' },
-  { value: 'currently-reading', label: 'Reading' },
-  { value: 'read', label: 'Read' },
-]
 
 export default function BookDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { getById, setStatus, removeBook } = useLibrary()
+  const { getById, removeBook } = useLibrary()
+  const { update } = useHub()
   const { settings } = useSettings()
   const { authors: followed, toggleAuthor } = useFollows()
 
@@ -58,13 +57,13 @@ export default function BookDetail() {
           </div>
 
           <div className="detail-status">
-            <span className="detail-status-label">Status</span>
+            <span className="detail-status-label">Shelf</span>
             <div className="detail-status-btns">
-              {STATUSES.map(s => (
+              {SHELVES.map(s => (
                 <button
                   key={s.value}
-                  className={`detail-status-btn${book.readStatus === s.value ? ' active' : ''}`}
-                  onClick={() => setStatus(book.id, s.value)}
+                  className={`detail-status-btn${book.shelf === s.value ? ' active' : ''}`}
+                  onClick={() => update(book.id, shelfPatch(book, s.value))}
                 >
                   {s.label}
                 </button>
@@ -122,7 +121,7 @@ export default function BookDetail() {
         className="btn-ghost danger detail-remove"
         onClick={() => { if (confirm(`Remove "${book.title}"?`)) { removeBook(book.id); navigate('/') } }}
       >
-        Remove from library
+        Remove from hub
       </button>
     </div>
   )

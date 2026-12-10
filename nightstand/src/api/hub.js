@@ -23,10 +23,8 @@ async function api(path, opts = {}) {
   return data
 }
 
-export const fetchHub = () => api('')
-export const putBook = (book) =>
-  api(`/books/${encodeURIComponent(book.id)}`, { method: 'PUT', body: JSON.stringify(book) })
-export const deleteBook = (id) =>
-  api(`/books/${encodeURIComponent(id)}`, { method: 'DELETE' })
+export const fetchHub = (since) => api(since ? `?since=${since}` : '')
+export const saveBatch = (upserts, deletes) =>
+  api('/batch', { method: 'POST', body: JSON.stringify({ upserts, deletes }) })
 export const checkLibby = (title, author) =>
   api(`/libby?title=${encodeURIComponent(title)}&author=${encodeURIComponent(author || '')}`)

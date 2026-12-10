@@ -7,6 +7,7 @@ export const SHELVES = [
   { value: 'owned', label: 'Owned · TBR' },
   { value: 'reading', label: 'Reading' },
   { value: 'read', label: 'Finished' },
+  { value: 'dnf', label: 'DNF' },
 ]
 
 const q = (b) => encodeURIComponent(`${b.title} ${b.authors?.[0] || ''}`.trim())
@@ -24,7 +25,7 @@ export function targetState(serviceKey, book) {
   if (serviceKey === 'kobo') return book.shelf === 'wishlist' ? 'wishlist' : null
   if (book.shelf === 'wishlist') return null
   if (book.shelf === 'reading') return `reading:${book.progress || 0}`
-  return book.shelf // 'owned' | 'read'
+  return book.shelf // 'owned' | 'read' | 'dnf'
 }
 
 function actionLabel(serviceKey, from, to) {
@@ -32,6 +33,7 @@ function actionLabel(serviceKey, from, to) {
   if (to === 'wishlist') return 'Add to wishlist'
   if (to === 'owned') return 'Add as owned · to-read'
   if (to === 'read') return 'Mark finished'
+  if (to === 'dnf') return 'Mark did not finish'
   const pct = Number(to.split(':')[1]) || 0
   if (from?.startsWith('reading')) return `Update progress → ${pct}%`
   return pct > 0 ? `Mark reading · ${pct}%` : 'Mark currently reading'

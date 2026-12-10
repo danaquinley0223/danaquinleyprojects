@@ -53,3 +53,4 @@
   align-items: center;
 }
 .book-card-rating span { color: var(--text-muted); }
+.book-card-badge.wishlist { background: var(--violet-dim); color: var(--violet); border-color: rgba(154,140,208,0.4); }

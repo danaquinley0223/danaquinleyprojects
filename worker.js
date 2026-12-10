@@ -18,6 +18,7 @@ function json(data, status = 200) {
 const HUB_KEY = 'ns:hub'
 const LIBBY_LIBRARY = 'saclibrary'   // Sacramento Public Library
 const LIBBY_STALE_MS = 20 * 60 * 60 * 1000
+const LIBBY_PER_RUN = 40   // stay well under the Worker subrequest limit
 
 function hubAuthorized(request, env) {
   if (!env.NS_TOKEN) return false
@@ -88,13 +89,16 @@ async function libbyLookup(title, author) {
   }
 }
 
-// Daily: refresh Libby availability for wishlist books.
+// Daily: refresh Libby availability for the stalest wishlist books.
 async function refreshWishlistLibby(env) {
   const hub = await loadHub(env)
   let changed = false
-  for (const book of hub.books) {
-    if (book.shelf !== 'wishlist') continue
-    if (book.libby?.checkedAt && Date.now() - book.libby.checkedAt < LIBBY_STALE_MS) continue
+  const due = hub.books
+    .filter(b => b.shelf === 'wishlist')
+    .filter(b => !b.libby?.checkedAt || Date.now() - b.libby.checkedAt >= LIBBY_STALE_MS)
+    .sort((a, b) => (a.libby?.checkedAt || 0) - (b.libby?.checkedAt || 0))
+    .slice(0, LIBBY_PER_RUN)
+  for (const book of due) {
     try {
       book.libby = await libbyLookup(book.title, book.authors?.[0])
       changed = true
@@ -109,31 +113,32 @@ async function handleHub(request, env, url) {
   if (!env.NS_TOKEN) return json({ error: 'NS_TOKEN secret is not set on the Worker' }, 503)
   if (!hubAuthorized(request, env)) return json({ error: 'unauthorized' }, 401)
 
-  // GET /api/hub → the whole list
+  // GET /api/hub[?since=updatedAt] → the whole list, or {unchanged} if not newer
   if (url.pathname === '/api/hub' && request.method === 'GET') {
-    return json(await loadHub(env))
+    const hub = await loadHub(env)
+    const since = Number(url.searchParams.get('since'))
+    if (since && hub.updatedAt === since) return json({ unchanged: true, updatedAt: since })
+    return json(hub)
   }
 
-  // PUT / DELETE /api/hub/books/:id
-  const m = url.pathname.match(/^\/api\/hub\/books\/(.+)$/)
-  if (m) {
-    const id = decodeURIComponent(m[1])
+  // POST /api/hub/batch {upserts: [book], deletes: [id]} → one KV write for many
+  // changes (KV allows ~1 write/sec per key, so the client batches its saves).
+  if (url.pathname === '/api/hub/batch' && request.method === 'POST') {
+    const { upserts = [], deletes = [] } = await request.json()
     const hub = await loadHub(env)
-    if (request.method === 'PUT') {
-      const book = await request.json()
-      if (!book?.title) return json({ error: 'missing title' }, 400)
-      const next = { ...book, id, updatedAt: Date.now() }
-      const idx = hub.books.findIndex(b => b.id === id)
-      if (idx >= 0) hub.books[idx] = next
-      else hub.books.unshift(next)
-      await saveHub(env, hub)
-      return json({ ok: true, book: next })
+    const byId = new Map(hub.books.map(b => [b.id, b]))
+    const now = Date.now()
+    for (const book of upserts) {
+      if (!book?.id || !book.title) continue
+      if (!byId.has(book.id)) hub.books.unshift(book)
+      byId.set(book.id, { ...book, updatedAt: now })
     }
-    if (request.method === 'DELETE') {
-      hub.books = hub.books.filter(b => b.id !== id)
-      await saveHub(env, hub)
-      return json({ ok: true })
-    }
+    for (const id of deletes) byId.delete(id)
+    // keep existing order (new books were unshifted to the front)
+    const seen = new Set()
+    hub.books = hub.books.map(b => b.id).filter(id => byId.has(id) && !seen.has(id) && seen.add(id)).map(id => byId.get(id))
+    await saveHub(env, hub)
+    return json({ ok: true, updatedAt: hub.updatedAt, count: hub.books.length })
   }
 
   // GET /api/hub/libby?title=&author= → availability at the library

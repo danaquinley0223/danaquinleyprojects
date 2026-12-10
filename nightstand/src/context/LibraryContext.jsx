@@ -1,61 +1,30 @@
-import { createContext, useContext, useState, useCallback, useMemo } from 'react'
+import { createContext, useContext, useCallback, useMemo } from 'react'
+import { useHub } from './HubContext'
+import { withReadStatus, readStatusToShelf, shelfPatch } from '../utils/bookModel'
 
+// Compatibility layer: the Shelf, Match, Roulette, Insights and Releases pages
+// were written against a localStorage library with StoryGraph `readStatus`.
+// The books now live in the hub; this exposes them in the old shape.
 const LibraryContext = createContext(null)
-const KEY = 'ns-books'
-
-function load() {
-  try { return JSON.parse(localStorage.getItem(KEY) || '[]') }
-  catch { return [] }
-}
 
 export function LibraryProvider({ children }) {
-  const [books, setBooks] = useState(load)
-
-  const save = useCallback((next) => {
-    localStorage.setItem(KEY, JSON.stringify(next))
-    return next
-  }, [])
-
-  // Merge an array of normalized books in, updating existing entries (matched by
-  // id) and adding new ones. Existing enrichment is preserved on re-import.
-  const importBooks = useCallback((incoming) => {
-    let added = 0, updated = 0
-    setBooks(prev => {
-      const byId = new Map(prev.map(b => [b.id, b]))
-      for (const book of incoming) {
-        if (byId.has(book.id)) {
-          const existing = byId.get(book.id)
-          byId.set(book.id, { ...existing, ...book, enriched: existing.enriched })
-          updated++
-        } else {
-          byId.set(book.id, book)
-          added++
-        }
-      }
-      return save([...byId.values()])
-    })
-    return { added, updated }
-  }, [save])
-
-  const updateBook = useCallback((id, patch) => {
-    setBooks(prev => save(prev.map(b => b.id === id ? { ...b, ...patch } : b)))
-  }, [save])
-
-  const removeBook = useCallback((id) => {
-    setBooks(prev => save(prev.filter(b => b.id !== id)))
-  }, [save])
-
-  const setStatus = useCallback((id, readStatus) => {
-    setBooks(prev => save(prev.map(b => b.id === id ? { ...b, readStatus } : b)))
-  }, [save])
-
-  const clearAll = useCallback(() => setBooks(save([])), [save])
+  const hub = useHub()
+  const books = useMemo(() => hub.books.map(withReadStatus), [hub.books])
 
   const getById = useCallback((id) => books.find(b => b.id === id) || null, [books])
 
+  const setStatus = useCallback((id, readStatus) => {
+    const book = books.find(b => b.id === id)
+    if (book) hub.update(id, shelfPatch(book, readStatusToShelf(readStatus, book)))
+  }, [books, hub])
+
   const value = useMemo(() => ({
-    books, importBooks, updateBook, removeBook, setStatus, clearAll, getById,
-  }), [books, importBooks, updateBook, removeBook, setStatus, clearAll, getById])
+    books,
+    getById,
+    setStatus,
+    updateBook: hub.update,
+    removeBook: hub.remove,
+  }), [books, getById, setStatus, hub.update, hub.remove])
 
   return <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>
 }

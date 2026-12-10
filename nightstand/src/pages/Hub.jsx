@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useHub } from '../context/HubContext'
 import { searchBooks, queryFromShared } from '../api/bookSearch'
 import { SHELVES, syncTasks, pendingCount } from '../utils/hubSync'
+import { makeIndex, shelfPatch } from '../utils/bookModel'
 import CoverImage from '../components/CoverImage'
 import './Hub.css'
 
@@ -22,29 +23,6 @@ function waitText(days) {
   if (days == null) return 'wait unknown'
   if (days <= 14) return `~${days} day${days === 1 ? '' : 's'}`
   return `~${Math.round(days / 7)} weeks`
-}
-
-// ── key gate ───────────────────────────────────────────────────────────────
-
-function KeyGate({ onUnlock, error }) {
-  const [key, setKey] = useState('')
-  return (
-    <form className="panel hub-gate" onSubmit={e => { e.preventDefault(); if (key.trim()) onUnlock(key) }}>
-      <p className="hub-gate-icon">&#128273;</p>
-      <h2>Enter your hub key</h2>
-      <p className="hub-muted">Your hub syncs across devices, so it's locked with a private key. You only enter it once per device.</p>
-      <input
-        className="hub-input"
-        type="password"
-        autoComplete="current-password"
-        placeholder="Hub key"
-        value={key}
-        onChange={e => setKey(e.target.value)}
-      />
-      {error && <p className="hub-error">{error}</p>}
-      <button className="btn" type="submit">Unlock</button>
-    </form>
-  )
 }
 
 // ── add a book ─────────────────────────────────────────────────────────────
@@ -75,7 +53,7 @@ function AddBook({ books, onAdd, initialQuery }) {
     if (initialQuery && !ran.current) { ran.current = true; run(initialQuery) }
   }, [initialQuery])
 
-  const existing = useMemo(() => new Map(books.map(b => [b.id, b])), [books])
+  const index = useMemo(() => makeIndex(books), [books])
 
   return (
     <section className="panel hub-add">
@@ -97,7 +75,7 @@ function AddBook({ books, onAdd, initialQuery }) {
         <div className="hub-results">
           {results.length === 0 && !busy && <p className="hub-muted">No matches. Try the title plus the author's last name.</p>}
           {results.map(r => {
-            const have = existing.get(r.id)
+            const have = index.find(r)
             return (
               <div key={r.id} className="hub-result">
                 <div className="hub-result-cover"><CoverImage book={r} /></div>
@@ -226,10 +204,7 @@ function HubBook({ book }) {
   }
 
   const setShelf = (shelf) => {
-    const patch = { shelf }
-    if (shelf === 'reading' && !book.startedAt) patch.startedAt = Date.now()
-    if (shelf === 'read') { patch.progress = 100; patch.finishedAt = Date.now() }
-    update(book.id, patch)
+    update(book.id, shelfPatch(book, shelf))
     if (shelf === 'wishlist' && !book.libby) refreshLibby(book.id)
   }
 
@@ -266,10 +241,11 @@ function HubBook({ book }) {
 // ── page ───────────────────────────────────────────────────────────────────
 
 export default function Hub() {
-  const { books, status, error, setError, unlock, save, refreshLibby } = useHub()
+  const { books, error, setError, save, saving, refreshLibby } = useHub()
   const [params, setParams] = useSearchParams()
   const [shelf, setShelf] = useState('wishlist')
   const [needsSyncOnly, setNeedsSyncOnly] = useState(false)
+  const [filter, setFilter] = useState('')
   const sharedQuery = params.get('q') || params.get('text') || params.get('url') || ''
 
   const counts = useMemo(() => Object.fromEntries(
@@ -277,19 +253,19 @@ export default function Hub() {
   ), [books])
   const totalPending = useMemo(() => books.reduce((n, b) => n + pendingCount(b), 0), [books])
 
-  const shown = useMemo(() => books
-    .filter(b => needsSyncOnly ? pendingCount(b) > 0 : b.shelf === shelf)
-    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)),
-  [books, shelf, needsSyncOnly])
+  const shown = useMemo(() => {
+    const q = filter.trim().toLowerCase()
+    const when = (b) => (b.shelf === 'read' || b.shelf === 'dnf')
+      ? (b.finishedAt || Date.parse(b.lastDateRead) || 0)
+      : (b.updatedAt || 0)
+    return books
+      .filter(b => needsSyncOnly ? pendingCount(b) > 0 : b.shelf === shelf)
+      .filter(b => !q || `${b.title} ${b.authors?.join(' ')}`.toLowerCase().includes(q))
+      .sort((a, b) => when(b) - when(a))
+  }, [books, shelf, needsSyncOnly, filter])
 
-  if (status === 'needs-key') return <KeyGate onUnlock={unlock} error={error} />
-  if (status === 'loading') return <div className="spinner" style={{ marginTop: 60 }} />
-  if (status === 'error') return (
-    <div className="empty">
-      <p className="empty-title">Couldn't reach your hub</p>
-      <p>{error}</p>
-    </div>
-  )
+  const libbyUnchecked = books.filter(b => b.shelf === 'wishlist' && !b.libby && !b.libbyChecking)
+  const checkAllLibby = () => libbyUnchecked.forEach((b, i) => setTimeout(() => refreshLibby(b.id), i * 800))
 
   const add = async (result, shelfValue) => {
     if (sharedQuery) setParams({}, { replace: true })
@@ -313,7 +289,7 @@ export default function Hub() {
       <div className="page-head">
         <h1 className="page-title">Reading hub</h1>
         <p className="page-sub">
-          One place to add books. {totalPending > 0
+          {books.length} books{saving ? ' · saving…' : ''} · {totalPending > 0
             ? <button className="hub-link" onClick={() => setNeedsSyncOnly(true)}>{totalPending} sync task{totalPending === 1 ? '' : 's'} waiting</button>
             : 'Everything is in sync.'}
         </p>
@@ -341,6 +317,18 @@ export default function Hub() {
         >
           Needs sync <span>{books.filter(b => pendingCount(b) > 0).length}</span>
         </button>
+      </div>
+
+      <div className="hub-list-tools">
+        <input
+          className="hub-input hub-filter"
+          placeholder={`Filter ${needsSyncOnly ? 'books needing sync' : SHELVES.find(s => s.value === shelf)?.label}…`}
+          value={filter}
+          onChange={e => setFilter(e.target.value)}
+        />
+        {!needsSyncOnly && shelf === 'wishlist' && libbyUnchecked.length > 0 && (
+          <button className="hub-link" onClick={checkAllLibby}>Check Libby for {libbyUnchecked.length}</button>
+        )}
       </div>
 
       {shown.length === 0 ? (

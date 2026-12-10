@@ -50,3 +50,15 @@
 .import-status-actions { display: flex; gap: 8px; }
 .btn-ghost.danger { color: var(--rose); border-color: rgba(217,138,138,0.3); }
 .btn-ghost.danger:hover { background: var(--rose-dim); }
+
+.import-legacy {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  flex-wrap: wrap; margin-bottom: 18px; font-size: 14px;
+  border-color: var(--border-accent);
+}
+.import-preview { display: flex; flex-direction: column; gap: 12px; }
+.import-preview h2 { font-size: 20px; }
+.import-preview-list { margin-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.import-preview-note { font-size: 13px; color: var(--text-secondary); }
+.import-preview-actions { display: flex; gap: 8px; }
+.import-result a { color: var(--amber-light); text-decoration: underline; }

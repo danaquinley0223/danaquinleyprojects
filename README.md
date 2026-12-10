@@ -65,11 +65,18 @@ build, and serves `dist/`.
 ## Nightstand reading hub
 
 `/nightstand/hub` is one list of books across devices (Wishlist, Owned · TBR,
-Reading, Finished). It's stored in Workers KV under `ns:hub`.
+Reading, Finished, DNF). It's stored in Workers KV under `ns:hub` and is the
+only book store: the Shelf, Match, Roulette, Insights and Releases pages all
+read from it (`LibraryContext` is a compatibility layer over `HubContext`).
 
+- **Saving:** the app queues changes and sends them through `POST /api/hub/batch`
+  about once a second, because KV allows roughly one write per second per key.
+- **StoryGraph import** (`/nightstand/import`): new books land on the shelf
+  matching their StoryGraph status and count as already synced everywhere.
+  Books already in the hub only move forward (e.g. to Finished), never back.
 - **Libby:** wishlist books show Sacramento Public Library ebook/audiobook
   availability and the hold wait. A daily cron (`triggers.crons` in
-  `wrangler.jsonc`) re-checks wishlist books.
+  `wrangler.jsonc`) re-checks the 40 stalest wishlist books.
 - **Sync checklist:** each book shows which services still need updating
   (Kobo wishlist, StoryGraph, Margins, Must Read). Tap a chip to open that
   service, then tap ✓ once it's done.

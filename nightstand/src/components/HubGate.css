@@ -1,0 +1,12 @@
+.hub-gate { max-width: 420px; margin: 40px auto; display: flex; flex-direction: column; gap: 12px; text-align: center; }
+.hub-gate-icon { font-size: 40px; }
+.hub-gate-sub { color: var(--text-secondary); font-size: 13px; }
+.hub-gate-error { color: var(--rose); font-size: 13px; }
+.hub-gate-input {
+  width: 100%; padding: 11px 14px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  font-size: 16px; outline: none;
+}
+.hub-gate-input:focus { border-color: var(--amber); }

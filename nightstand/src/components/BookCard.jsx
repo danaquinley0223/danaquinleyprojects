@@ -16,6 +16,8 @@ export default function BookCard({ book, badge }) {
         <CoverImage book={book} />
         {badge ? (
           <span className={`book-card-badge ${badge.tone || ''}`}>{badge.text}</span>
+        ) : book.shelf === 'wishlist' ? (
+          <span className="book-card-badge wishlist">Wishlist</span>
         ) : book.readStatus && book.readStatus !== 'read' ? (
           <span className={`book-card-badge ${book.readStatus}`}>{STATUS_LABEL[book.readStatus]}</span>
         ) : null}
