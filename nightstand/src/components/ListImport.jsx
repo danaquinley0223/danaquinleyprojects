@@ -7,7 +7,31 @@ import CoverImage from './CoverImage'
 
 const shelfLabel = (v) => SHELVES.find(s => s.value === v)?.label || v
 
-// Paste a list of books (e.g. Kobo purchases) → look each up → review → add.
+function Row({ r, onToggle }) {
+  const shown = r.existing || r.book
+  return (
+    <label className={`list-import-row${r.action === 'skip' ? ' skip' : ''}`}>
+      {r.action !== 'skip' && <input type="checkbox" checked={r.include} onChange={onToggle} />}
+      <div className="list-import-cover"><CoverImage book={shown} /></div>
+      <div className="list-import-info">
+        <p className="hub-result-title">{shown.title}</p>
+        <p className="hub-muted">
+          {shown.authors?.join(', ') || 'Unknown author'}
+          {' · '}
+          {r.action === 'add' && <>→ {shelfLabel(r.shelf)}{!r.found && ' · not found in book search, added as pasted'}</>}
+          {r.action === 'move' && <>{shelfLabel(r.existing.shelf)} → {shelfLabel(r.shelf)}</>}
+          {r.action === 'skip' && (r.existing && r.why === 'already in your hub' ? `on your ${shelfLabel(r.existing.shelf)}` : r.why)}
+          {r.entry.note && r.action !== 'skip' && ` · ${r.entry.note}`}
+        </p>
+        {r.found && !r.existing && r.book.title.toLowerCase() !== r.entry.title.toLowerCase() && (
+          <p className="hub-muted list-import-typed">You pasted: {r.entry.line}</p>
+        )}
+      </div>
+    </label>
+  )
+}
+
+// Paste a Kobo library page (or any list of books) → look up → review → add.
 export default function ListImport() {
   const { books, saveMany, saving } = useHub()
   const [text, setText] = useState('')
@@ -15,25 +39,27 @@ export default function ListImport() {
   const [checklist, setChecklist] = useState(false)
   const [progress, setProgress] = useState(null)
   const [rows, setRows] = useState(null)       // planned rows with `include`
+  const [format, setFormat] = useState(null)
   const [done, setDone] = useState(null)
 
-  const entries = parseBookList(text)
+  const parsed = parseBookList(text)
+  const { entries } = parsed
 
   const lookUp = async () => {
     setDone(null)
+    setFormat(parsed.format)
     setProgress({ done: 0, total: entries.length })
-    const resolved = await resolveList(entries, (d, total) => setProgress({ done: d, total }))
+    const resolved = await resolveList(entries, books, (d, total) => setProgress({ done: d, total }))
     setProgress(null)
     setRows(planListImport(books, resolved, shelf).map(r => ({ ...r, include: r.action !== 'skip' })))
   }
 
-  const toggle = (i) => setRows(rs => rs.map((r, j) => j === i ? { ...r, include: !r.include } : r))
+  const toggle = (row) => setRows(rs => rs.map(r => r === row ? { ...r, include: !r.include } : r))
 
   const confirm = () => {
     // re-plan against the latest hub in case a phone add landed meanwhile
     const fresh = planListImport(books, rows, shelf).map((r, i) => ({ ...r, include: rows[i].include }))
-    const list = buildListImport(fresh, shelf, { checklist, source: 'kobo' })
-    saveMany(list)
+    saveMany(buildListImport(fresh, { checklist, source: format === 'kobo' ? 'kobo' : 'list' }))
     setDone({
       added: fresh.filter(r => r.include && r.action === 'add').length,
       moved: fresh.filter(r => r.include && r.action === 'move').length,
@@ -42,20 +68,20 @@ export default function ListImport() {
     setText('')
   }
 
-  const picked = rows?.filter(r => r.include && r.action !== 'skip').length || 0
-  const counts = rows && {
-    add: rows.filter(r => r.action === 'add').length,
-    move: rows.filter(r => r.action === 'move').length,
-    skip: rows.filter(r => r.action === 'skip').length,
-    notFound: rows.filter(r => !r.found).length,
-  }
+  const group = (action) => rows?.filter(r => r.action === action) || []
+  const adds = group('add'), moves = group('move'), skips = group('skip')
+  const picked = [...adds, ...moves].filter(r => r.include).length
+  const byShelf = (list) => Object.entries(list.reduce((m, r) => ({ ...m, [r.shelf]: (m[r.shelf] || 0) + 1 }), {}))
+    .map(([s, n]) => `${n} → ${shelfLabel(s)}`).join(' · ')
+  const koboPreview = parsed.format === 'kobo' && entries.length > 0 && byShelf(entries.filter(e => e.shelf).map(e => ({ shelf: e.shelf })))
 
   return (
     <section className="panel list-import">
-      <h2>Paste a list (Kobo purchases)</h2>
+      <h2>Paste your Kobo library (or any list)</h2>
       <p className="page-sub">
-        One book per line: <code>Title by Author</code>, <code>Title — Author</code>, or just the title.
-        Each one is looked up for its cover and details before anything is added.
+        Copy the pages of kobo.com → My Books and paste them in, all at once is fine. Unread books go to
+        Owned · TBR and Finished ones to Finished; books already in your hub are skipped. A plain list works too:
+        one book per line, like <code>Title by Author</code>.
       </p>
 
       {!rows && (
@@ -63,18 +89,22 @@ export default function ListImport() {
           <textarea
             className="hub-input list-import-text"
             rows={8}
-            placeholder={'Project Hail Mary by Andy Weir\nThe Housemaid — Freida McFadden\nYellowface'}
+            placeholder={'Paste Kobo\'s My Books pages here, or a list:\nProject Hail Mary by Andy Weir\nThe Housemaid — Freida McFadden'}
             value={text}
             onChange={e => setText(e.target.value)}
             disabled={!!progress}
           />
           <div className="list-import-opts">
-            <label>
-              Add to{' '}
-              <select className="hub-shelf-select" value={shelf} onChange={e => setShelf(e.target.value)}>
-                {SHELVES.filter(s => s.value !== 'reading').map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-              </select>
-            </label>
+            {parsed.format === 'kobo' ? (
+              entries.length > 0 && <span>Kobo library: {entries.length} books ({koboPreview})</span>
+            ) : (
+              <label>
+                Add to{' '}
+                <select className="hub-shelf-select" value={shelf} onChange={e => setShelf(e.target.value)}>
+                  {SHELVES.filter(s => s.value !== 'reading').map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+                </select>
+              </label>
+            )}
             <label className="list-import-check">
               <input type="checkbox" checked={checklist} onChange={e => setChecklist(e.target.checked)} />
               Add StoryGraph / Margins / Must Read tasks to the sync checklist
@@ -91,32 +121,28 @@ export default function ListImport() {
       {rows && (
         <>
           <ul className="import-preview-list">
-            {counts.add > 0 && <li><strong>{counts.add}</strong> new → {shelfLabel(shelf)}</li>}
-            {counts.move > 0 && <li><strong>{counts.move}</strong> already in your hub, will move to {shelfLabel(shelf)}</li>}
-            {counts.skip > 0 && <li><strong>{counts.skip}</strong> already there or further along (skipped)</li>}
-            {counts.notFound > 0 && <li><strong>{counts.notFound}</strong> not found in the book search; they'll be added as typed, without covers</li>}
+            {adds.length > 0 && <li><strong>{adds.length}</strong> new: {byShelf(adds)}</li>}
+            {moves.length > 0 && <li><strong>{moves.length}</strong> already in your hub, moving forward: {byShelf(moves)}</li>}
+            {skips.length > 0 && <li><strong>{skips.length}</strong> skipped (already in your hub, not bought, or listed twice)</li>}
           </ul>
+
+          {adds.length > 0 && <h3 className="list-import-h">To add</h3>}
           <div className="list-import-rows">
-            {rows.map((r, i) => (
-              <label key={i} className={`list-import-row${r.action === 'skip' ? ' skip' : ''}`}>
-                <input type="checkbox" checked={r.include} disabled={r.action === 'skip'} onChange={() => toggle(i)} />
-                <div className="list-import-cover"><CoverImage book={r.existing || r.book} /></div>
-                <div className="list-import-info">
-                  <p className="hub-result-title">{(r.existing || r.book).title}</p>
-                  <p className="hub-muted">
-                    {(r.existing || r.book).authors?.join(', ') || 'Unknown author'}
-                    {' · '}
-                    {r.action === 'add' && (r.found ? 'new' : 'new · not found, added as typed')}
-                    {r.action === 'move' && `move from ${shelfLabel(r.existing.shelf)}`}
-                    {r.action === 'skip' && (r.dupe ? 'listed twice' : `already on ${shelfLabel(r.existing.shelf)}`)}
-                  </p>
-                  {r.found && r.book.title.toLowerCase() !== r.entry.title.toLowerCase() && (
-                    <p className="hub-muted list-import-typed">You pasted: {r.entry.line}</p>
-                  )}
-                </div>
-              </label>
-            ))}
+            {adds.map((r, i) => <Row key={`a${i}`} r={r} onToggle={() => toggle(r)} />)}
           </div>
+          {moves.length > 0 && <h3 className="list-import-h">To move</h3>}
+          <div className="list-import-rows">
+            {moves.map((r, i) => <Row key={`m${i}`} r={r} onToggle={() => toggle(r)} />)}
+          </div>
+          {skips.length > 0 && (
+            <details className="list-import-skipped">
+              <summary>Skipped ({skips.length})</summary>
+              <div className="list-import-rows">
+                {skips.map((r, i) => <Row key={`s${i}`} r={r} />)}
+              </div>
+            </details>
+          )}
+
           <div className="import-preview-actions">
             <button className="btn" onClick={confirm} disabled={!picked}>{picked ? `Add ${picked}` : 'Nothing to add'}</button>
             <button className="btn-ghost" onClick={() => setRows(null)}>Back</button>
@@ -130,15 +156,6 @@ export default function ListImport() {
           {' '}· <Link to="/hub">Open your hub →</Link>
         </div>
       )}
-
-      <details className="import-help">
-        <summary>Getting your Kobo purchases</summary>
-        <ol>
-          <li>On a computer, sign in at kobo.com and open <em>My Books</em> (your library).</li>
-          <li>Scroll to the bottom so every book loads, select the list, copy, and paste it above. Extra lines like "Read now" are ignored.</li>
-          <li>Or send screenshots of the list to Claude and ask for it as "Title by Author" lines.</li>
-        </ol>
-      </details>
     </section>
   )
 }

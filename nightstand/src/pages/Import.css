@@ -69,7 +69,7 @@
 .list-import-text { font-family: inherit; resize: vertical; min-height: 140px; }
 .list-import-opts { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; font-size: 13px; color: var(--text-secondary); }
 .list-import-check { display: inline-flex; gap: 6px; align-items: center; }
-.list-import-rows { display: flex; flex-direction: column; max-height: 460px; overflow-y: auto; border-top: 1px solid var(--border-subtle); }
+.list-import-rows { display: flex; flex-direction: column; max-height: 420px; overflow-y: auto; border-top: 1px solid var(--border-subtle); }
 .list-import-row { display: flex; gap: 12px; align-items: center; padding: 8px 2px; border-bottom: 1px solid var(--border-subtle); cursor: pointer; }
 .list-import-row.skip { opacity: 0.5; cursor: default; }
 .list-import-cover { width: 36px; flex-shrink: 0; }
@@ -78,3 +78,5 @@
 .list-import-cover .cover-fallback-author { display: none; }
 .list-import-info { min-width: 0; }
 .list-import-typed { font-size: 11px; }
+.list-import-h { font-size: 14px; margin-top: 6px; color: var(--text-secondary); }
+.list-import-skipped summary { cursor: pointer; font-size: 13px; color: var(--text-secondary); }

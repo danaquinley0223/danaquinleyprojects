@@ -88,7 +88,7 @@ read from it (`LibraryContext` is a compatibility layer over `HubContext`).
   development are often missing there, so each book also takes a manual entry
   (`book.screenManual`), which wins. Sort a shelf by "Adaptation coming
   soonest" to read those first.
-- **Paste a list** (`/nightstand/import`): one book per line (e.g. Kobo's My
+- **Paste a list** (`/nightstand/import`): paste kobo.com My Books pages as-is (each book is shelved by its Kobo status: Unread → Owned · TBR, Finished → Finished, Buy Now skipped), or a plain list, one book per line (e.g. Kobo's My
   Books page copied out of the browser). Each line is looked up for covers and
   ISBNs, then previewed before adding; Wishlist books move forward to Owned.
 - **Sync checklist:** each book shows which services still need updating
